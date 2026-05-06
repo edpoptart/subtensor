@@ -1,4 +1,4 @@
-use crate::{Call, Config, ShieldedTransaction};
+use crate::{Call, Config, Pallet, ShieldedTransaction};
 use codec::{Decode, DecodeWithMemTracking, Encode};
 use frame_support::pallet_prelude::*;
 use frame_support::traits::IsSubType;
@@ -56,7 +56,7 @@ where
         _len: usize,
         _self_implicit: Self::Implicit,
         _inherited_implication: &impl Implication,
-        _source: TransactionSource,
+        source: TransactionSource,
     ) -> ValidateResult<Self::Val, <T as frame_system::Config>::RuntimeCall> {
         // Ensure the transaction is signed, else we just skip the extension.
         let Some(_who) = origin.as_system_origin_signer() else {
@@ -70,9 +70,15 @@ where
         };
 
         // Reject malformed ciphertext regardless of source.
-        let Some(ShieldedTransaction { .. }) = ShieldedTransaction::parse(ciphertext) else {
+        let Some(shielded_tx) = ShieldedTransaction::parse(ciphertext) else {
             return Err(CustomTransactionError::FailedShieldedTxParsing.into());
         };
+
+        if matches!(source, TransactionSource::InBlock)
+            && !Pallet::<T>::is_shielded_using_current_key(&shielded_tx.key_hash)
+        {
+            return Err(CustomTransactionError::InvalidShieldedTxPubKeyHash.into());
+        }
 
         Ok((Default::default(), (), origin))
     }
@@ -170,11 +176,28 @@ mod tests {
     }
 
     #[test]
-    fn wellformed_ciphertext_accepted_inblock() {
+    fn wellformed_ciphertext_with_current_key_accepted_inblock() {
         new_test_ext().execute_with(|| {
-            let call = make_submit_call([0xFF; 16]);
+            let key = valid_pk();
+            let key_hash = sp_io::hashing::twox_128(&key[..]);
+            crate::PendingKey::<Test>::put(key);
+
+            let call = make_submit_call(key_hash);
             let validity = validate_ext(Some(1), &call, TransactionSource::InBlock).unwrap();
             assert_eq!(validity, ValidTransaction::default());
+        });
+    }
+
+    #[test]
+    fn wellformed_ciphertext_with_wrong_key_rejected_inblock() {
+        new_test_ext().execute_with(|| {
+            crate::PendingKey::<Test>::put(valid_pk());
+
+            let call = make_submit_call([0xFF; 16]);
+            assert_eq!(
+                validate_ext(Some(1), &call, TransactionSource::InBlock),
+                Err(CustomTransactionError::InvalidShieldedTxPubKeyHash.into())
+            );
         });
     }
 

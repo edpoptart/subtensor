@@ -1,4 +1,10 @@
-import { expect, beforeAll, describeSuite } from "@moonwall/cli";
+import { beforeAll, describeSuite, expect } from "@moonwall/cli";
+import type { KeyringPair } from "@moonwall/util";
+import { MultiAddress, subtensor } from "@polkadot-api/descriptors";
+import { Keyring } from "@polkadot/keyring";
+import { hexToU8a } from "@polkadot/util";
+import { Binary } from "polkadot-api";
+import type { PolkadotClient, TypedApi } from "polkadot-api";
 import {
     checkRuntime,
     encryptTransaction,
@@ -9,12 +15,6 @@ import {
     submitEncrypted,
     waitForFinalizedBlocks,
 } from "../../utils";
-import { Binary } from "@polkadot-api/substrate-bindings";
-import { Keyring } from "@polkadot/keyring";
-import type { KeyringPair } from "@moonwall/util";
-import { hexToU8a } from "@polkadot/util";
-import { subtensor, MultiAddress } from "@polkadot-api/descriptors";
-import type { PolkadotClient, TypedApi } from "polkadot-api";
 
 describeSuite({
     id: "00.01_basic",
@@ -47,6 +47,7 @@ describeSuite({
             test: async () => {
                 const nextKey = await getNextKey(api);
                 expect(nextKey).toBeDefined();
+                if (!nextKey) throw new Error("Missing MevShield.NextKey at best head");
 
                 const balanceBefore = await getBalance(api, bob.address);
 
@@ -54,7 +55,11 @@ describeSuite({
                 const innerTxHex = await api.tx.Balances.transfer_keep_alive({
                     dest: MultiAddress.Id(bob.address),
                     value: 10_000_000_000n,
-                }).sign(getSignerFromKeypair(alice), { nonce: nonce + 1 });
+                }).sign(getSignerFromKeypair(alice), {
+                    at: "best",
+                    nonce: nonce + 1,
+                    mortality: { mortal: false },
+                });
 
                 await submitEncrypted(api, alice, hexToU8a(innerTxHex), nextKey, nonce);
 
@@ -79,7 +84,11 @@ describeSuite({
                 const innerTxHex = await api.tx.Balances.transfer_keep_alive({
                     dest: MultiAddress.Id(bob.address),
                     value: 9_000_000_000_000_000_000n,
-                }).sign(getSignerFromKeypair(alice), { nonce: nonce + 1 });
+                }).sign(getSignerFromKeypair(alice), {
+                    at: "best",
+                    nonce: nonce + 1,
+                    mortality: { mortal: false },
+                });
 
                 await submitEncrypted(api, alice, hexToU8a(innerTxHex), nextKey, nonce);
 
@@ -104,7 +113,11 @@ describeSuite({
 
                 // Pool validation rejects with FailedShieldedTxParsing (Custom code 23).
                 await expect(
-                    tx.signAndSubmit(getSignerFromKeypair(alice), { nonce, mortality: { mortal: true, period: 8 } })
+                    tx.signAndSubmit(getSignerFromKeypair(alice), {
+                        at: "best",
+                        nonce,
+                        mortality: { mortal: true, period: 8 },
+                    })
                 ).rejects.toThrow();
             },
         });
@@ -130,7 +143,11 @@ describeSuite({
                     const innerTxHex = await api.tx.Balances.transfer_keep_alive({
                         dest: MultiAddress.Id(charlie.address),
                         value: amount,
-                    }).sign(getSignerFromKeypair(alice), { nonce: nonce + 1 });
+                    }).sign(getSignerFromKeypair(alice), {
+                        at: "best",
+                        nonce: nonce + 1,
+                        mortality: { mortal: false },
+                    });
 
                     txPromises.push(submitEncrypted(api, sender, hexToU8a(innerTxHex), nextKey, nonce));
                 }
@@ -155,9 +172,13 @@ describeSuite({
                 const innerTxHex = await api.tx.Balances.transfer_keep_alive({
                     dest: MultiAddress.Id(bob.address),
                     value: 1_000_000_000n,
-                }).sign(getSignerFromKeypair(alice), { nonce: nonce + 1 });
+                }).sign(getSignerFromKeypair(alice), {
+                    at: "best",
+                    nonce: nonce + 1,
+                    mortality: { mortal: false },
+                });
 
-                const ciphertext = await encryptTransaction(hexToU8a(innerTxHex), nextKey!);
+                const ciphertext = await encryptTransaction(hexToU8a(innerTxHex), nextKey);
 
                 // Tamper the first 16 bytes (key_hash).
                 const tampered = new Uint8Array(ciphertext);
@@ -167,6 +188,7 @@ describeSuite({
                     ciphertext: Binary.fromBytes(tampered),
                 });
                 const signedHex = await tx.sign(getSignerFromKeypair(alice), {
+                    at: "best",
                     nonce,
                     mortality: { mortal: true, period: 8 },
                 });
@@ -188,6 +210,7 @@ describeSuite({
             test: async () => {
                 const staleKey = await getNextKey(api);
                 expect(staleKey).toBeDefined();
+                if (!staleKey) throw new Error("Missing MevShield.NextKey at best head");
 
                 // Wait for enough blocks that the key has rotated past both
                 // currentKey and nextKey positions.
@@ -199,14 +222,19 @@ describeSuite({
                 const innerTxHex = await api.tx.Balances.transfer_keep_alive({
                     dest: MultiAddress.Id(bob.address),
                     value: 1_000_000_000n,
-                }).sign(getSignerFromKeypair(alice), { nonce: nonce + 1 });
+                }).sign(getSignerFromKeypair(alice), {
+                    at: "best",
+                    nonce: nonce + 1,
+                    mortality: { mortal: false },
+                });
 
-                const ciphertext = await encryptTransaction(hexToU8a(innerTxHex), staleKey!);
+                const ciphertext = await encryptTransaction(hexToU8a(innerTxHex), staleKey);
 
                 const tx = api.tx.MevShield.submit_encrypted({
                     ciphertext: Binary.fromBytes(ciphertext),
                 });
                 const signedHex = await tx.sign(getSignerFromKeypair(alice), {
+                    at: "best",
                     nonce,
                     mortality: { mortal: true, period: 8 },
                 });

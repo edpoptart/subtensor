@@ -82,6 +82,7 @@ export const submitEncryptedRaw = async (
         ciphertext: Binary.fromBytes(ciphertext),
     });
     return tx.signAndSubmit(getSignerFromKeypair(signer), {
+        at: "best",
         ...(nonce !== undefined ? { nonce } : {}),
         mortality: { mortal: true, period: 8 },
     });

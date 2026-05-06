@@ -53,7 +53,11 @@ describeSuite({
                 const innerTxHex = await api.tx.Balances.transfer_keep_alive({
                     dest: MultiAddress.Id(bob.address),
                     value: 2_000_000_000n,
-                }).sign(getSignerFromKeypair(alice), { nonce: nonce + 1 });
+                }).sign(getSignerFromKeypair(alice), {
+                    at: "best",
+                    nonce: nonce + 1,
+                    mortality: { mortal: false },
+                });
 
                 // Submit and wait for finalization — the tx may land in the next block
                 // or the one after, where CurrentKey = the old NextKey.

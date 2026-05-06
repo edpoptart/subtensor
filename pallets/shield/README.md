@@ -35,7 +35,7 @@ This gives users a full 12-24s submission window (two block periods) instead of 
 
 ### Transaction extension
 
-`CheckShieldedTxValidity` rejects malformed ciphertext (unparseable structure) at pool validation time. Key hash matching is handled by the block proposer, not the extension.
+`CheckShieldedTxValidity` rejects malformed ciphertext (unparseable structure) at pool validation time. For transactions already being applied in a block, it also rejects wrappers whose key hash does not match the current reveal key. The block proposer still performs key-hash filtering before inclusion so future-author wrappers can stay in the pool until the right slot.
 
 ### Mortal era enforcement
 

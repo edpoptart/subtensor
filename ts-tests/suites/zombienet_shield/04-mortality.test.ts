@@ -69,7 +69,11 @@ describeSuite({
                 const innerTxHex = await apiFull.tx.Balances.transfer_keep_alive({
                     dest: MultiAddress.Id(bob.address),
                     value: 1_000_000_000n,
-                }).sign(getSignerFromKeypair(alice), { nonce: nonce + 1 });
+                }).sign(getSignerFromKeypair(alice), {
+                    at: "best",
+                    nonce: nonce + 1,
+                    mortality: { mortal: false },
+                });
 
                 // Encrypt with valid key, then tamper the key_hash so no proposer will include it.
                 const ciphertext = await encryptTransaction(hexToU8a(innerTxHex), nextKey);
@@ -84,6 +88,7 @@ describeSuite({
                 // CheckMortality validation). The tx enters the pool but no proposer
                 // will include it (tampered key_hash doesn't match PendingKey).
                 const signedHex = await tx.sign(getSignerFromKeypair(alice), {
+                    at: "best",
                     nonce,
                     mortality: { mortal: true, period: 8 },
                 });

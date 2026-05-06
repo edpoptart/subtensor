@@ -53,7 +53,11 @@ describeSuite({
                 const innerTxHex = await api.tx.Balances.transfer_keep_alive({
                     dest: MultiAddress.Id(bob.address),
                     value: 1_000_000_000n,
-                }).sign(getSignerFromKeypair(alice), { nonce: nonce + 1 });
+                }).sign(getSignerFromKeypair(alice), {
+                    at: "best",
+                    nonce: nonce + 1,
+                    mortality: { mortal: false },
+                });
 
                 await submitEncrypted(api, alice, hexToU8a(innerTxHex), nextKey, nonce);
 
@@ -80,7 +84,11 @@ describeSuite({
                 const innerTxHex = await api.tx.Balances.transfer_keep_alive({
                     dest: MultiAddress.Id(bob.address),
                     value: 1_000_000_000n,
-                }).sign(getSignerFromKeypair(alice), { nonce: nonce + 1 });
+                }).sign(getSignerFromKeypair(alice), {
+                    at: "best",
+                    nonce: nonce + 1,
+                    mortality: { mortal: false },
+                });
 
                 await submitEncrypted(api, alice, hexToU8a(innerTxHex), nextKey, nonce);
 
@@ -109,7 +117,11 @@ describeSuite({
                 const innerTxHex = await api.tx.Balances.transfer_keep_alive({
                     dest: MultiAddress.Id(bob.address),
                     value: 1_000_000_000n,
-                }).sign(getSignerFromKeypair(alice), { nonce: nonce + 1 });
+                }).sign(getSignerFromKeypair(alice), {
+                    at: "best",
+                    nonce: nonce + 1,
+                    mortality: { mortal: false },
+                });
 
                 await submitEncrypted(api, alice, hexToU8a(innerTxHex), nextKey, nonce);
 
@@ -136,7 +148,11 @@ describeSuite({
                 const innerTxHex = await api.tx.Balances.transfer_keep_alive({
                     dest: MultiAddress.Id(bob.address),
                     value: 1_000_000_000n,
-                }).sign(getSignerFromKeypair(alice), { nonce: nonce + 1 });
+                }).sign(getSignerFromKeypair(alice), {
+                    at: "best",
+                    nonce: nonce + 1,
+                    mortality: { mortal: false },
+                });
 
                 await submitEncrypted(api, alice, hexToU8a(innerTxHex), nextKey, nonce);
 

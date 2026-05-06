@@ -19,7 +19,7 @@ use ml_kem::{
     kem::{Decapsulate, DecapsulationKey},
 };
 use sp_io::hashing::twox_128;
-use sp_runtime::traits::{Applyable, Block as BlockT, Checkable, Hash};
+use sp_runtime::traits::{Block as BlockT, ExtrinsicCall, Hash};
 use sp_runtime::traits::{Dispatchable, Saturating};
 use stp_shield::{
     INHERENT_IDENTIFIER, InherentType, LOG_TARGET, MLKEM768_ENC_KEY_LEN, ShieldEncKey,
@@ -48,9 +48,6 @@ pub use extension::CheckShieldedTxValidity;
 type MigrationKeyMaxLen = ConstU32<128>;
 
 type ExtrinsicOf<Block> = <Block as BlockT>::Extrinsic;
-type CheckedOf<T, Context> = <T as Checkable<Context>>::Checked;
-type ApplyableCallOf<T> = <T as Applyable>::Call;
-
 const MAX_EXTRINSIC_DEPTH: u32 = 8;
 
 /// Weight for `store_encrypted`, intentionally set higher than the benchmark
@@ -577,13 +574,12 @@ impl<T: Config> Pallet<T> {
         weight
     }
 
-    pub fn try_decode_shielded_tx<Block: BlockT, Context: Default>(
+    pub fn try_decode_shielded_tx<Block: BlockT>(
         uxt: ExtrinsicOf<Block>,
     ) -> Option<ShieldedTransaction>
     where
-        Block::Extrinsic: Checkable<Context>,
-        CheckedOf<Block::Extrinsic, Context>: Applyable,
-        ApplyableCallOf<CheckedOf<Block::Extrinsic, Context>>: IsSubType<Call<T>>,
+        Block::Extrinsic: codec::DecodeLimit + ExtrinsicCall,
+        <Block::Extrinsic as ExtrinsicCall>::Call: IsSubType<Call<T>>,
     {
         // Prevent stack overflows by limiting the depth of the extrinsic.
         let encoded = uxt.encode();
@@ -596,15 +592,8 @@ impl<T: Config> Pallet<T> {
         )
         .ok()?;
 
-        // Verify that the signature is correct.
-        let xt = ExtrinsicOf::<Block>::check(uxt, &Context::default())
-            .inspect_err(
-                |e| log::debug!(target: LOG_TARGET, "Failed to check shielded extrinsic: {:?}", e),
-            )
-            .ok()?;
-        let call = xt.call();
-
-        let Some(Call::submit_encrypted { ciphertext }) = IsSubType::<Call<T>>::is_sub_type(call)
+        let Some(Call::submit_encrypted { ciphertext }) =
+            IsSubType::<Call<T>>::is_sub_type(uxt.call())
         else {
             return None;
         };
